@@ -62,6 +62,25 @@
   .prow span{color:#9a9aa3}
   .prow.static{cursor:default;margin:0 0 6px}
   .prow.static:hover{border-color:#2e2e33}
+  .vis-stage{display:grid;place-items:center;min-height:340px;padding:24px;border-radius:14px;background:#0b0b0c;border:1px solid var(--line);margin-top:18px;overflow:hidden}
+  .mk{font-family:var(--font);position:relative;overflow:hidden;border-radius:14px;box-shadow:0 20px 50px -25px rgba(0,0,0,.8)}
+  .mk.web{width:min(720px,100%)}
+  .mk-nav{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 22px;font-size:13px}
+  .mk-hero{padding:48px 28px}
+  .mk-hero h4{margin:0 0 10px;font-size:clamp(22px,3vw,30px);font-weight:500;font-stretch:115%;line-height:1.15}
+  .mk-hero p{margin:0 0 18px;font-size:14px;max-width:440px}
+  .mk-hero button{border:0;padding:11px 22px;border-radius:999px;font:inherit;font-weight:500;font-size:14px}
+  .mk-cards{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;padding:20px}
+  .mk-cards div{height:110px;border-radius:12px;padding:14px;display:flex;flex-direction:column;justify-content:space-between;font-size:13px}
+  .mk.poster{width:min(340px,100%);aspect-ratio:3/4;padding:28px;display:flex;flex-direction:column;justify-content:space-between}
+  .mk.poster .shape{position:absolute;border-radius:50%}
+  .mk.card{width:min(420px,100%);aspect-ratio:7/4;display:grid;grid-template-columns:1.1fr 1fr;border-radius:12px}
+  .mk.card>div{padding:22px;display:flex;flex-direction:column;justify-content:space-between;font-size:12px}
+  .mk.app{width:250px;aspect-ratio:9/19;border-radius:34px;padding:22px 16px;display:flex;flex-direction:column;gap:10px;border:6px solid #111;font-size:12px}
+  .mk.app .row{display:flex;align-items:center;gap:10px;padding:12px;border-radius:14px}
+  .mk.app .row i{width:26px;height:26px;border-radius:8px;flex:none}
+  .mk.post{width:min(420px,100%);aspect-ratio:1;padding:30px;display:flex;flex-direction:column;justify-content:flex-end}
+  .mk.post .shape{position:absolute;border-radius:50%}
   .tones{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
   .tone{aspect-ratio:1;border-radius:10px;border:1px solid #2e2e33;cursor:pointer;padding:0}
   .tone:hover{outline:2px solid #d98ae8;outline-offset:1px}
@@ -162,6 +181,18 @@
         <button type="button" data-fmt="RGB" aria-pressed="false">RGB</button>
         <button type="button" data-fmt="HSL" aria-pressed="false">HSL</button>
       </div>
+    </div>
+
+    <div class="section">
+      <h2>Visualizar colores</h2>
+      <div class="chips">
+        <button class="chip on" type="button" data-vis="web">Sitio web</button>
+        <button class="chip" type="button" data-vis="poster">Póster</button>
+        <button class="chip" type="button" data-vis="card">Tarjeta</button>
+        <button class="chip" type="button" data-vis="app">App móvil</button>
+        <button class="chip" type="button" data-vis="post">Post</button>
+      </div>
+      <div class="vis-stage" id="vis"></div>
     </div>
 
     <div class="section">
@@ -437,6 +468,7 @@
     });
     renderSims();
     renderContrast();
+    renderVis();
     document.querySelectorAll('[data-fmt]').forEach(btn =>
       btn.setAttribute('aria-pressed', String(btn.dataset.fmt === fmt)));
     history.replaceState(null, '', '#' + pal.join('-'));
@@ -465,6 +497,57 @@
       });
       box.append(row);
     });
+  }
+  /* ---------- visualizar colores (ejemplos aplicados) ---------- */
+  let visKind = 'web';
+  function renderVis() {
+    const box = $('#vis');
+    if (!box) return;
+    const s = pal.slice().sort((a, b) => lum(a) - lum(b));
+    const [d, dl, m, ml, l] = s;             // oscuro → claro
+    const h = c => '#' + c;
+    const t = c => textOn(c);
+    const sh = (c, x, y, size, col) => `<i class="shape" style="left:${x}%;top:${y}%;width:${size}%;aspect-ratio:1;background:${h(col)}"></i>`;
+    let html = '';
+    if (visKind === 'web') {
+      html = `<div class="mk web" style="background:${h(l)};color:${h(d)}">
+        <div class="mk-nav" style="background:${h(d)};color:${t(d)}"><b>Marca</b><span>Inicio · Servicios · Contacto</span></div>
+        <div class="mk-hero" style="background:${h(ml)}">
+          <h4 style="color:${h(d)}">Diseño que se siente bien</h4>
+          <p style="color:${h(d)}">Así se leen títulos, textos y botones con esta paleta.</p>
+          <button style="background:${h(m)};color:${t(m)}">Empezar</button>
+        </div>
+        <div class="mk-cards">${[dl, m, d].map(c => `<div style="background:${h(c)};color:${t(c)}"><b>Servicio</b><span>Descripción breve</span></div>`).join('')}</div>
+      </div>`;
+    } else if (visKind === 'poster') {
+      html = `<div class="mk poster" style="background:${h(d)};color:${t(d)}">
+        ${sh(0, 52, -10, 80, m)}${sh(0, 66, 60, 42, l)}
+        <div style="position:relative"><small style="letter-spacing:2px;font-size:11px;color:${h(l)}">EVENTO 2026</small></div>
+        <div style="position:relative"><h4 style="margin:0 0 8px;font-size:40px;line-height:1;font-stretch:120%;color:${h(l)}">Color<br>en vivo</h4>
+          <p style="margin:0;font-size:13px;color:${h(ml)}">Taller · Sábado 18:00</p></div>
+      </div>`;
+    } else if (visKind === 'card') {
+      html = `<div class="mk card" style="background:${h(l)}">
+        <div style="background:${h(d)};color:${t(d)}"><b style="font-size:17px;font-weight:500">Ana Pérez</b><span>Directora creativa</span></div>
+        <div style="background:${h(l)};color:${h(d)}"><span style="height:6px;width:46px;background:${h(m)};border-radius:6px"></span>
+          <span>+52 55 0000 0000<br>hola@marca.com</span></div>
+      </div>`;
+    } else if (visKind === 'app') {
+      html = `<div class="mk app" style="background:${h(l)};color:${h(d)}">
+        <b style="font-size:15px;font-weight:500">Hoy</b>
+        <div class="row" style="background:${h(ml)}"><i style="background:${h(m)}"></i><span>Revisar diseño</span></div>
+        <div class="row" style="background:${h(dl)};color:${t(dl)}"><i style="background:${h(l)}"></i><span>Enviar propuesta</span></div>
+        <div class="row" style="background:${h(ml)}"><i style="background:${h(d)}"></i><span>Reunión 16:00</span></div>
+        <button style="margin-top:auto;border:0;padding:12px;border-radius:999px;background:${h(d)};color:${t(d)};font:inherit;font-weight:500">Nueva tarea</button>
+      </div>`;
+    } else {
+      html = `<div class="mk post" style="background:${h(m)};color:${t(m)}">
+        ${sh(0, 58, -12, 70, dl)}${sh(0, -10, 60, 50, l)}
+        <div style="position:relative"><h4 style="margin:0;font-size:34px;line-height:1.05;font-stretch:120%;color:${t(m)}">Nueva colección</h4>
+        <p style="margin:8px 0 0;font-size:13px">Descubre los tonos de la temporada</p></div>
+      </div>`;
+    }
+    box.innerHTML = html;
   }
   function renderContrast() {
     const body = $('#ctab');
@@ -564,6 +647,11 @@
     $('#cvd-chip').classList.toggle('on', cvdMode !== 'none');
     renderSims();
   };
+  document.querySelectorAll('[data-vis]').forEach(btn => btn.onclick = () => {
+    visKind = btn.dataset.vis;
+    document.querySelectorAll('[data-vis]').forEach(b => b.classList.toggle('on', b === btn));
+    renderVis();
+  });
   $('#png').onclick = downloadPNG;
   $('#svg').onclick = downloadSVG;
 
