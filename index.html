@@ -493,6 +493,8 @@
 
   pal = fromHash() || DEFAULT.slice();
   locks = pal.map(() => false);
+  cvdMode = $('#cvd').value;  // el navegador puede restaurar el select al recargar
+  $('#cvd-chip').classList.toggle('on', cvdMode !== 'none');
   render();
 })();
 </script>
