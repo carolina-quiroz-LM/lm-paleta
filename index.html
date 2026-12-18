@@ -65,7 +65,6 @@
   .grp button[aria-pressed="true"]{background:#fff;color:#000}
   .sp{flex:1}
   .count{font-size:13px;color:var(--muted)}
-  #cvd[aria-pressed="true"]{background:#fff;color:#000;border-color:#fff}
   .row{display:flex;width:100%;height:min(72vh,720px);min-height:420px}
   .row.sim{height:min(24vh,240px);min-height:150px}
   .row.sim .band{padding:16px}
@@ -133,7 +132,13 @@
       </button>
       <span class="sp"></span>
       <span id="count" class="count"></span>
-      <button id="cvd" type="button" aria-pressed="false" title="Mostrar simulaciones de daltonismo debajo de la paleta">Daltonismo</button>
+      <div class="grp" id="cvd" role="group" aria-label="Simulación de daltonismo">
+        <button type="button" data-cvd="none" aria-pressed="true">Ninguno</button>
+        <button type="button" data-cvd="protanopia" aria-pressed="false">Protanopia</button>
+        <button type="button" data-cvd="deuteranopia" aria-pressed="false">Deuteranopia</button>
+        <button type="button" data-cvd="tritanopia" aria-pressed="false">Tritanopia</button>
+        <button type="button" data-cvd="achromatopsia" aria-pressed="false">Acromatopsia</button>
+      </div>
       <div class="grp" role="group" aria-label="Formato de valores">
         <button type="button" data-fmt="HEX" aria-pressed="true">HEX</button>
         <button type="button" data-fmt="RGB" aria-pressed="false">RGB</button>
@@ -182,7 +187,7 @@
   const HEX_RE = /^[0-9a-f]{6}$/i;
   const $ = s => document.querySelector(s);
 
-  let pal = [], locks = [], fmt = 'HEX', undoStack = [], snap = null, bandEls = [], showCvd = false;
+  let pal = [], locks = [], fmt = 'HEX', undoStack = [], snap = null, bandEls = [], cvdMode = 'none';
   const MODES = [['protanopia', 'Protanopia'], ['deuteranopia', 'Deuteranopia'], ['tritanopia', 'Tritanopia'], ['achromatopsia', 'Acromatopsia']];
 
   /* Simulación de daltonismo (Machado et al. 2009, severidad 1.0, en RGB lineal). Solo visual. */
@@ -361,8 +366,8 @@
   function renderSims() {
     const box = $('#sims');
     box.replaceChildren();
-    if (!showCvd) return;
-    MODES.forEach(([mode, name]) => {
+    if (cvdMode === 'none') return;
+    MODES.filter(([mode]) => mode === cvdMode).forEach(([mode, name]) => {
       const row = document.createElement('div');
       row.className = 'row sim';
       pal.forEach(orig => {
@@ -477,11 +482,12 @@
     const names = { hex: 'HEX', css: 'Variables CSS', scss: 'SCSS', json: 'JSON', tailwind: 'Tailwind', url: 'Enlace' };
     copy(exportText(btn.dataset.copy), 'Copiado: ' + names[btn.dataset.copy]);
   });
-  $('#cvd').onclick = () => {
-    showCvd = !showCvd;
-    $('#cvd').setAttribute('aria-pressed', String(showCvd));
+  document.querySelectorAll('[data-cvd]').forEach(btn => btn.onclick = () => {
+    cvdMode = btn.dataset.cvd;
+    document.querySelectorAll('[data-cvd]').forEach(b =>
+      b.setAttribute('aria-pressed', String(b.dataset.cvd === cvdMode)));
     renderSims();
-  };
+  });
   $('#png').onclick = downloadPNG;
   $('#svg').onclick = downloadSVG;
 
