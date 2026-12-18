@@ -64,7 +64,14 @@
   .grp button:hover:not(:disabled){background:#2c2c31}
   .grp button[aria-pressed="true"]{background:#fff;color:#000}
   .sp{flex:1}
-  .count{font-size:13px;color:var(--muted)}
+  .cvd-chip{position:relative;display:inline-flex;align-items:center;gap:8px;padding:0 6px 0 16px;height:38px;cursor:pointer;font-size:13px;font-weight:500;transition:.15s}
+  .cvd-chip:hover{border-color:var(--lilac)}
+  .cvd-chip:focus-within{outline:2px solid var(--lilac);outline-offset:2px}
+  .cvd-chip select{font:inherit;font-weight:500;font-size:13px;color:var(--ink);background:transparent;border:0;padding:6px 26px 6px 0;appearance:none;-webkit-appearance:none;cursor:pointer;outline:none;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23f5f5f7' stroke-width='2.5'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 6px center}
+  .cvd-chip select option{background:var(--card2);color:var(--ink)}
+  .cvd-chip.on{background:var(--grad-deep);border-color:transparent;color:#fff}
+  .cvd-chip.on select{color:#fff}
   .row{display:flex;width:100%;height:min(72vh,720px);min-height:420px}
   .row.sim{height:min(24vh,240px);min-height:150px}
   .row.sim .band{padding:16px}
@@ -122,23 +129,21 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5"/><path d="M4 20 21 3"/><path d="M21 16v5h-5"/><path d="M15 15l6 6"/><path d="M4 4l5 5"/></svg>
         Generar <kbd>Espacio</kbd>
       </button>
+      <label class="chip cvd-chip" id="cvd-chip">
+        Discapacidad visual
+        <select id="cvd" aria-label="Discapacidad visual">
+          <option value="none">Ninguna</option>
+          <option value="protanopia">Protanopia</option>
+          <option value="deuteranopia">Deuteranopia</option>
+          <option value="tritanopia">Tritanopia</option>
+          <option value="achromatopsia">Acromatopsia</option>
+        </select>
+      </label>
       <button id="undo" type="button" title="Deshacer (Ctrl+Z)">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>
         Deshacer
       </button>
-      <button id="add" type="button">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
-        Añadir color
-      </button>
       <span class="sp"></span>
-      <span id="count" class="count"></span>
-      <div class="grp" id="cvd" role="group" aria-label="Simulación de daltonismo">
-        <button type="button" data-cvd="none" aria-pressed="true">Ninguno</button>
-        <button type="button" data-cvd="protanopia" aria-pressed="false">Protanopia</button>
-        <button type="button" data-cvd="deuteranopia" aria-pressed="false">Deuteranopia</button>
-        <button type="button" data-cvd="tritanopia" aria-pressed="false">Tritanopia</button>
-        <button type="button" data-cvd="achromatopsia" aria-pressed="false">Acromatopsia</button>
-      </div>
       <div class="grp" role="group" aria-label="Formato de valores">
         <button type="button" data-fmt="HEX" aria-pressed="true">HEX</button>
         <button type="button" data-fmt="RGB" aria-pressed="false">RGB</button>
@@ -182,7 +187,7 @@
 
 <script>
 (() => {
-  const MIN = 2, MAX = 10;
+  const MIN = 5, MAX = 5;
   const DEFAULT = ['eabfcb','c191a1','a4508b','5f0a87','2f004f'];
   const HEX_RE = /^[0-9a-f]{6}$/i;
   const $ = s => document.querySelector(s);
@@ -280,12 +285,6 @@
     if (!s) return toast('Nada que deshacer');
     pal = s.pal; locks = s.locks; render();
   }
-  function removeAt(i) { commit(pal.filter((_, j) => j !== i), locks.filter((_, j) => j !== i)); }
-  function addColor() {
-    if (pal.length >= MAX) return;
-    const a = rgbOf(pal[pal.length - 2] || pal[0]), b = rgbOf(pal[pal.length - 1]);
-    commit([...pal, hexOf(...a.map((v, k) => (v + b[k]) / 2))], [...locks, false]);
-  }
 
   /* ---------- render ---------- */
   function mkBtn(cls, label, svg) {
@@ -321,11 +320,6 @@
       };
 
       top.append(lock, edit);
-      if (pal.length > MIN) {
-        const rm = mkBtn('ico', 'Quitar color', ICON.x);
-        rm.onclick = () => removeAt(i);
-        top.append(rm);
-      }
 
       const bottom = document.createElement('div'); bottom.className = 'band-bottom';
       const val = document.createElement('button');
@@ -340,8 +334,6 @@
     });
     paint();
     $('#undo').disabled = undoStack.length === 0;
-    $('#add').disabled = pal.length >= MAX;
-    $('#count').textContent = `${pal.length} / ${MAX} colores`;
   }
   function paint() {
     pal.forEach((hex, i) => {
@@ -476,18 +468,16 @@
   /* ---------- eventos ---------- */
   $('#gen').onclick = generate;
   $('#undo').onclick = undo;
-  $('#add').onclick = addColor;
   document.querySelectorAll('[data-fmt]').forEach(btn => btn.onclick = () => { fmt = btn.dataset.fmt; render(); });
   document.querySelectorAll('[data-copy]').forEach(btn => btn.onclick = () => {
     const names = { hex: 'HEX', css: 'Variables CSS', scss: 'SCSS', json: 'JSON', tailwind: 'Tailwind', url: 'Enlace' };
     copy(exportText(btn.dataset.copy), 'Copiado: ' + names[btn.dataset.copy]);
   });
-  document.querySelectorAll('[data-cvd]').forEach(btn => btn.onclick = () => {
-    cvdMode = btn.dataset.cvd;
-    document.querySelectorAll('[data-cvd]').forEach(b =>
-      b.setAttribute('aria-pressed', String(b.dataset.cvd === cvdMode)));
+  $('#cvd').onchange = e => {
+    cvdMode = e.target.value;
+    $('#cvd-chip').classList.toggle('on', cvdMode !== 'none');
     renderSims();
-  });
+  };
   $('#png').onclick = downloadPNG;
   $('#svg').onclick = downloadSVG;
 
