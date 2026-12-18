@@ -233,9 +233,6 @@
     x: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>',
     contrast: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg>',
     shades: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="4" width="18" height="4" rx="1"/><rect x="3" y="10" width="18" height="4" rx="1"/><rect x="3" y="16" width="18" height="4" rx="1"/></svg>',
-    heart: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 20s-7.5-4.6-9.3-9.2A5 5 0 0 1 12 6a5 5 0 0 1 9.3 4.8C19.5 15.4 12 20 12 20z"/></svg>',
-    left: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12H4M10 6l-6 6 6 6"/></svg>',
-    right: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16M14 6l6 6-6 6"/></svg>',
     copy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>',
     info: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>'
   };
@@ -307,22 +304,6 @@
   }
 
   /* ---------- acciones de banda (hover) ---------- */
-  function swap(i, j) {
-    if (j < 0 || j >= pal.length) return;
-    const p = pal.slice(), l = locks.slice();
-    [p[i], p[j]] = [p[j], p[i]];
-    [l[i], l[j]] = [l[j], l[i]];
-    commit(p, l);
-  }
-  const FAV_KEY = 'lm-paleta-fav';
-  function favs() { try { return JSON.parse(localStorage.getItem(FAV_KEY)) || []; } catch (_) { return []; } }
-  function toggleFav(hex) {
-    let f = favs();
-    f = f.includes(hex) ? f.filter(x => x !== hex) : [...f, hex];
-    try { localStorage.setItem(FAV_KEY, JSON.stringify(f)); } catch (_) {}
-    toast(f.includes(hex) ? 'Guardado en favoritos' : 'Quitado de favoritos');
-    render();
-  }
   function mixHex(a, b, t) { const A = rgbOf(a), B = rgbOf(b); return hexOf(...A.map((v, k) => v + (B[k] - v) * t)); }
   function level(r) { return r >= 7 ? 'AAA' : r >= 4.5 ? 'AA' : r >= 3 ? 'AA texto grande' : 'No cumple'; }
   function cmyk(hex) {
@@ -407,9 +388,6 @@
       el.className = 'band';
       const top = document.createElement('div'); top.className = 'band-top';
 
-      const lock = mkBtn('ico', 'Bloquear color', ICON.lock);
-      lock.onclick = () => { locks[i] = !locks[i]; paint(); };
-
       const edit = mkBtn('ico', 'Editar color', ICON.edit);
       const picker = document.createElement('input');
       picker.type = 'color'; picker.className = 'picker'; picker.tabIndex = -1; picker.setAttribute('aria-hidden', 'true');
@@ -427,15 +405,9 @@
       const mk = (label, svg, fn) => { const b = mkBtn('ico', label, svg); b.onclick = fn; return b; };
       const contrastBtn = mk('Ver contraste', ICON.contrast, () => openPop(el, i, 'contrast'));
       const shadesBtn = mk('Ver tonos', ICON.shades, () => openPop(el, i, 'shades'));
-      const favBtn = mk('Guardar en favoritos', ICON.heart, () => toggleFav(pal[i]));
-      favBtn.setAttribute('aria-pressed', String(favs().includes(hex)));
-      const leftBtn = mk('Mover a la izquierda', ICON.left, () => swap(i, i - 1));
-      leftBtn.disabled = i === 0;
-      const rightBtn = mk('Mover a la derecha', ICON.right, () => swap(i, i + 1));
-      rightBtn.disabled = i === pal.length - 1;
       const copyBtn = mk('Copiar HEX', ICON.copy, () => copy('#' + pal[i].toUpperCase(), 'Copiado #' + pal[i].toUpperCase()));
       const infoBtn = mk('Ver detalles', ICON.info, () => openPop(el, i, 'info'));
-      top.append(lock, edit, contrastBtn, shadesBtn, favBtn, leftBtn, rightBtn, copyBtn, infoBtn);
+      top.append(edit, contrastBtn, shadesBtn, copyBtn, infoBtn);
 
       const bottom = document.createElement('div'); bottom.className = 'band-bottom';
       const val = document.createElement('button');
@@ -446,7 +418,7 @@
 
       el.append(top, picker, bottom);
       wrap.append(el);
-      bandEls.push({ el, val, meta, lock, edit, picker });
+      bandEls.push({ el, val, meta, edit, picker });
     });
     paint();
     $('#undo').disabled = undoStack.length === 0;
@@ -462,8 +434,6 @@
       b.el.setAttribute('aria-label', `Color ${i + 1}: #${hex.toUpperCase()}`);
       b.val.textContent = fmtVal(hex);
       b.meta.textContent = fmt === 'HEX' ? 'RGB ' + rgbOf(hex).join(', ') : '#' + hex.toUpperCase();
-      b.lock.setAttribute('aria-pressed', String(!!locks[i]));
-      b.lock.title = locks[i] ? 'Desbloquear color' : 'Bloquear color';
     });
     renderSims();
     renderContrast();
