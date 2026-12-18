@@ -65,6 +65,10 @@
   .grp button[aria-pressed="true"]{background:#fff;color:#000}
   .sp{flex:1}
   .count{font-size:13px;color:var(--muted)}
+  .sel{font:inherit;font-size:13px;font-weight:500;padding:8px 34px 8px 16px;border:1px solid var(--line);background:var(--card2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23f5f5f7' stroke-width='2.5'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 14px center;color:var(--ink);border-radius:999px;cursor:pointer;appearance:none;-webkit-appearance:none}
+  .sel:hover{border-color:var(--lilac)}
+  .sel:focus-visible{outline:2px solid var(--lilac);outline-offset:2px}
+  .sel option{background:var(--card2);color:var(--ink)}
 
   .section{padding:22px 0;border-bottom:1px solid var(--line)}
   .section:last-of-type{border-bottom:0}
@@ -127,6 +131,13 @@
       </button>
       <span class="sp"></span>
       <span id="count" class="count"></span>
+      <select id="cvd" class="sel" aria-label="Simulación de daltonismo">
+        <option value="none">Daltonismo: normal</option>
+        <option value="protanopia">Protanopia</option>
+        <option value="deuteranopia">Deuteranopia</option>
+        <option value="tritanopia">Tritanopia</option>
+        <option value="achromatopsia">Acromatopsia</option>
+      </select>
       <div class="grp" role="group" aria-label="Formato de valores">
         <button type="button" data-fmt="HEX" aria-pressed="true">HEX</button>
         <button type="button" data-fmt="RGB" aria-pressed="false">RGB</button>
@@ -175,7 +186,27 @@
   const HEX_RE = /^[0-9a-f]{6}$/i;
   const $ = s => document.querySelector(s);
 
-  let pal = [], locks = [], fmt = 'HEX', undoStack = [], snap = null, bandEls = [];
+  let pal = [], locks = [], fmt = 'HEX', undoStack = [], snap = null, bandEls = [], cvd = 'none';
+
+  /* Simulación de daltonismo (Machado et al. 2009, severidad 1.0, en RGB lineal). Solo visual. */
+  const CVD = {
+    protanopia:   [[0.152286, 1.052583, -0.204868], [0.114503, 0.786281, 0.099216], [-0.003882, -0.048116, 1.051998]],
+    deuteranopia: [[0.367322, 0.860646, -0.227968], [0.280085, 0.672501, 0.047413], [-0.011820, 0.042940, 0.968881]],
+    tritanopia:   [[1.255528, -0.076749, -0.178779], [-0.078411, 0.930809, 0.147602], [0.004733, 0.691367, 0.303900]]
+  };
+  const toLin = v => { v /= 255; return v <= .04045 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); };
+  const toSrgb = v => { v = Math.max(0, Math.min(1, v)); return 255 * (v <= .0031308 ? 12.92 * v : 1.055 * Math.pow(v, 1 / 2.4) - .055); };
+  function simulate(hex) {
+    if (cvd === 'none') return hex;
+    const [r, g, b] = rgbOf(hex).map(toLin);
+    if (cvd === 'achromatopsia') {
+      const y = toSrgb(.2126 * r + .7152 * g + .0722 * b);
+      return hexOf(y, y, y);
+    }
+    const m = CVD[cvd];
+    const out = m.map(row => row[0] * r + row[1] * g + row[2] * b);
+    return hexOf(...out.map(toSrgb));
+  }
 
   const ICON = {
     lock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>',
@@ -315,10 +346,11 @@
     pal.forEach((hex, i) => {
       const b = bandEls[i];
       if (!b) return;
-      const fg = textOn(hex);
-      b.el.style.background = '#' + hex;
+      const shown = simulate(hex);
+      const fg = textOn(shown);
+      b.el.style.background = '#' + shown;
       b.el.style.setProperty('--fg', fg);
-      b.el.style.setProperty('--c', '#' + hex);
+      b.el.style.setProperty('--c', '#' + shown);
       b.el.setAttribute('aria-label', `Color ${i + 1}: #${hex.toUpperCase()}`);
       b.val.textContent = fmtVal(hex);
       b.meta.textContent = fmt === 'HEX' ? 'RGB ' + rgbOf(hex).join(', ') : '#' + hex.toUpperCase();
@@ -424,6 +456,7 @@
     const names = { hex: 'HEX', css: 'Variables CSS', scss: 'SCSS', json: 'JSON', tailwind: 'Tailwind', url: 'Enlace' };
     copy(exportText(btn.dataset.copy), 'Copiado: ' + names[btn.dataset.copy]);
   });
+  $('#cvd').onchange = e => { cvd = e.target.value; paint(); };
   $('#png').onclick = downloadPNG;
   $('#svg').onclick = downloadSVG;
 
