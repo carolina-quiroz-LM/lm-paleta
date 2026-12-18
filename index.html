@@ -105,6 +105,11 @@
   .cvd-chip.on select{color:#fff}
   .row{display:flex;width:100%;height:min(72vh,720px);min-height:420px}
   .row.sim{height:min(24vh,240px);min-height:150px}
+  /* con daltonismo activo: paleta original y simulación ocupan 50% cada una, sin scroll */
+  #bands.split{height:100vh;height:100dvh;min-height:0;display:flex;flex-direction:column}
+  #bands.split .row{flex:1 1 0;height:auto;min-height:0}
+  #bands.split #sims{flex:1 1 0;display:flex;flex-direction:column;min-height:0}
+  #bands.split #sims .row.sim{flex:1 1 0;height:auto;min-height:0;min-height:0}
   .row.sim .band{padding:16px}
   .row.sim .val{cursor:default;font-size:clamp(13px,1.3vw,22px)}
 
@@ -130,6 +135,9 @@
 
   @media (max-width:700px){
     .row,.row.sim{flex-direction:column;height:auto;min-height:0}
+    #bands.split{height:auto;display:block}
+    #bands.split #sims{display:block}
+    #bands.split .row,#bands.split #sims .row.sim{height:auto}
     .row.sim .band{min-height:84px}
     .band{min-height:120px;flex-direction:row;align-items:flex-end;justify-content:space-between;padding:16px}
     .band-top{left:auto;right:10px;top:10px;transform:none;flex-direction:row;flex-wrap:wrap;justify-content:flex-end;max-width:60%;opacity:1;pointer-events:auto}
@@ -478,6 +486,7 @@
   function renderSims() {
     const box = $('#sims');
     box.replaceChildren();
+    $('#bands').classList.toggle('split', cvdMode !== 'none');
     if (cvdMode === 'none') return;
     MODES.filter(([mode]) => mode === cvdMode).forEach(([mode, name]) => {
       const row = document.createElement('div');
@@ -648,6 +657,7 @@
     cvdMode = e.target.value;
     $('#cvd-chip').classList.toggle('on', cvdMode !== 'none');
     renderSims();
+    if (cvdMode !== 'none') $('#bands').scrollIntoView({ block: 'start' });
   };
   document.querySelectorAll('[data-vis]').forEach(btn => btn.onclick = () => {
     visKind = btn.dataset.vis;
