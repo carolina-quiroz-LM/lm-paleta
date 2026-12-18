@@ -40,7 +40,7 @@
   kbd{font:inherit;font-size:11px;font-weight:500;padding:2px 7px;border-radius:6px;background:rgba(255,255,255,.18);color:#fff}
 
   /* ---------- bandas de color a ancho completo ---------- */
-  .bands{display:flex;width:100%;height:min(72vh,720px);min-height:420px}
+  .bands{display:block;width:100%}
   .band{flex:1 1 0;min-width:0;position:relative;display:flex;flex-direction:column;justify-content:space-between;padding:22px;color:var(--fg);transition:background .2s}
   .band-top{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
   .ico{width:38px;height:38px;padding:0;display:grid;place-items:center;border-radius:50%;background:transparent;color:var(--fg);border:1px solid currentColor;opacity:.75}
@@ -65,10 +65,11 @@
   .grp button[aria-pressed="true"]{background:#fff;color:#000}
   .sp{flex:1}
   .count{font-size:13px;color:var(--muted)}
-  .sel{font:inherit;font-size:13px;font-weight:500;padding:8px 34px 8px 16px;border:1px solid var(--line);background:var(--card2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23f5f5f7' stroke-width='2.5'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 14px center;color:var(--ink);border-radius:999px;cursor:pointer;appearance:none;-webkit-appearance:none}
-  .sel:hover{border-color:var(--lilac)}
-  .sel:focus-visible{outline:2px solid var(--lilac);outline-offset:2px}
-  .sel option{background:var(--card2);color:var(--ink)}
+  #cvd[aria-pressed="true"]{background:#fff;color:#000;border-color:#fff}
+  .row{display:flex;width:100%;height:min(72vh,720px);min-height:420px}
+  .row.sim{height:min(24vh,240px);min-height:150px}
+  .row.sim .band{padding:16px}
+  .row.sim .val{cursor:default;font-size:clamp(13px,1.3vw,22px)}
 
   .section{padding:22px 0;border-bottom:1px solid var(--line)}
   .section:last-of-type{border-bottom:0}
@@ -91,7 +92,8 @@
   .toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
 
   @media (max-width:700px){
-    .bands{flex-direction:column;height:auto;min-height:0}
+    .row,.row.sim{flex-direction:column;height:auto;min-height:0}
+    .row.sim .band{min-height:84px}
     .band{min-height:120px;flex-direction:row;align-items:flex-end;justify-content:space-between;padding:16px}
     .band-top{position:absolute;top:12px;right:12px}
     .band-bottom{padding-right:0}
@@ -104,7 +106,7 @@
 </head>
 <body>
 
-<main id="bands" class="bands" aria-label="Paleta de colores"></main>
+<main id="bands" class="bands" aria-label="Paleta de colores"><div id="orig" class="row" aria-label="Paleta original"></div><div id="sims" aria-label="Simulaciones de daltonismo"></div></main>
 
 <div class="wrap">
   <header class="top">
@@ -131,13 +133,7 @@
       </button>
       <span class="sp"></span>
       <span id="count" class="count"></span>
-      <select id="cvd" class="sel" aria-label="Simulación de daltonismo">
-        <option value="none">Daltonismo: normal</option>
-        <option value="protanopia">Protanopia</option>
-        <option value="deuteranopia">Deuteranopia</option>
-        <option value="tritanopia">Tritanopia</option>
-        <option value="achromatopsia">Acromatopsia</option>
-      </select>
+      <button id="cvd" type="button" aria-pressed="false" title="Mostrar simulaciones de daltonismo debajo de la paleta">Daltonismo</button>
       <div class="grp" role="group" aria-label="Formato de valores">
         <button type="button" data-fmt="HEX" aria-pressed="true">HEX</button>
         <button type="button" data-fmt="RGB" aria-pressed="false">RGB</button>
@@ -186,7 +182,8 @@
   const HEX_RE = /^[0-9a-f]{6}$/i;
   const $ = s => document.querySelector(s);
 
-  let pal = [], locks = [], fmt = 'HEX', undoStack = [], snap = null, bandEls = [], cvd = 'none';
+  let pal = [], locks = [], fmt = 'HEX', undoStack = [], snap = null, bandEls = [], showCvd = false;
+  const MODES = [['protanopia', 'Protanopia'], ['deuteranopia', 'Deuteranopia'], ['tritanopia', 'Tritanopia'], ['achromatopsia', 'Acromatopsia']];
 
   /* Simulación de daltonismo (Machado et al. 2009, severidad 1.0, en RGB lineal). Solo visual. */
   const CVD = {
@@ -196,14 +193,13 @@
   };
   const toLin = v => { v /= 255; return v <= .04045 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); };
   const toSrgb = v => { v = Math.max(0, Math.min(1, v)); return 255 * (v <= .0031308 ? 12.92 * v : 1.055 * Math.pow(v, 1 / 2.4) - .055); };
-  function simulate(hex) {
-    if (cvd === 'none') return hex;
+  function simulate(hex, mode) {
     const [r, g, b] = rgbOf(hex).map(toLin);
-    if (cvd === 'achromatopsia') {
+    if (mode === 'achromatopsia') {
       const y = toSrgb(.2126 * r + .7152 * g + .0722 * b);
       return hexOf(y, y, y);
     }
-    const m = CVD[cvd];
+    const m = CVD[mode];
     const out = m.map(row => row[0] * r + row[1] * g + row[2] * b);
     return hexOf(...out.map(toSrgb));
   }
@@ -294,7 +290,7 @@
     return b;
   }
   function render() {
-    const wrap = $('#bands');
+    const wrap = $('#orig');
     wrap.replaceChildren();
     bandEls = [];
     pal.forEach((hex, i) => {
@@ -346,21 +342,46 @@
     pal.forEach((hex, i) => {
       const b = bandEls[i];
       if (!b) return;
-      const shown = simulate(hex);
-      const fg = textOn(shown);
-      b.el.style.background = '#' + shown;
+      const fg = textOn(hex);
+      b.el.style.background = '#' + hex;
       b.el.style.setProperty('--fg', fg);
-      b.el.style.setProperty('--c', '#' + shown);
+      b.el.style.setProperty('--c', '#' + hex);
       b.el.setAttribute('aria-label', `Color ${i + 1}: #${hex.toUpperCase()}`);
       b.val.textContent = fmtVal(hex);
       b.meta.textContent = fmt === 'HEX' ? 'RGB ' + rgbOf(hex).join(', ') : '#' + hex.toUpperCase();
       b.lock.setAttribute('aria-pressed', String(!!locks[i]));
       b.lock.title = locks[i] ? 'Desbloquear color' : 'Bloquear color';
     });
+    renderSims();
     renderContrast();
     document.querySelectorAll('[data-fmt]').forEach(btn =>
       btn.setAttribute('aria-pressed', String(btn.dataset.fmt === fmt)));
     history.replaceState(null, '', '#' + pal.join('-'));
+  }
+  function renderSims() {
+    const box = $('#sims');
+    box.replaceChildren();
+    if (!showCvd) return;
+    MODES.forEach(([mode, name]) => {
+      const row = document.createElement('div');
+      row.className = 'row sim';
+      pal.forEach(orig => {
+        const hex = simulate(orig, mode);
+        const el = document.createElement('section');
+        el.className = 'band';
+        el.style.background = '#' + hex;
+        el.style.setProperty('--fg', textOn(hex));
+        const bottom = document.createElement('div'); bottom.className = 'band-bottom';
+        const val = document.createElement('span'); val.className = 'val';
+        val.textContent = '#' + hex.toUpperCase();
+        const meta = document.createElement('span'); meta.className = 'meta';
+        meta.textContent = name;
+        bottom.append(val, meta);
+        el.append(bottom);
+        row.append(el);
+      });
+      box.append(row);
+    });
   }
   function renderContrast() {
     const body = $('#ctab');
@@ -456,7 +477,11 @@
     const names = { hex: 'HEX', css: 'Variables CSS', scss: 'SCSS', json: 'JSON', tailwind: 'Tailwind', url: 'Enlace' };
     copy(exportText(btn.dataset.copy), 'Copiado: ' + names[btn.dataset.copy]);
   });
-  $('#cvd').onchange = e => { cvd = e.target.value; paint(); };
+  $('#cvd').onclick = () => {
+    showCvd = !showCvd;
+    $('#cvd').setAttribute('aria-pressed', String(showCvd));
+    renderSims();
+  };
   $('#png').onclick = downloadPNG;
   $('#svg').onclick = downloadSVG;
 
